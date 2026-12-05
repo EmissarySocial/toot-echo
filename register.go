@@ -131,6 +131,7 @@ func Register[AuthToken toot.ScopesGetter](e *echo.Echo, api toot.API[AuthToken]
 	single_result(api, get, route.GetInstance_Rules, api.GetInstance_Rules, scope.GetInstance_Rules, middleware...)
 	single_result(api, get, route.GetInstance_DomainBlocks, api.GetInstance_DomainBlocks, scope.GetInstance_DomainBlocks, middleware...)
 	single_result(api, get, route.GetInstance_ExtendedDescription, api.GetInstance_ExtendedDescription, scope.GetInstance_ExtendedDescription, middleware...)
+	single_result(api, get, route.GetInstance_TranslationLanguages, api.GetInstance_TranslationLanguages, scope.GetInstance_TranslationLanguages, middleware...)
 	single_result(api, get, route.GetInstance_V1, api.GetInstance_V1, scope.GetInstance_V1, middleware...)
 
 	// https://docs.joinmastodon.org/methods/lists/
