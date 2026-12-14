@@ -44,6 +44,16 @@ func testAPI(called *string) toot.API[testToken] {
 		return nil, nil
 	}
 
+	api.GetCollection = func(testToken, txn.GetCollection) (object.CollectionWithAccounts, error) {
+		*called = "GetCollection"
+		return object.CollectionWithAccounts{}, nil
+	}
+
+	api.GetAccount_InCollections = func(testToken, txn.GetAccount_InCollections) (object.Collections, toot.PageInfo, error) {
+		*called = "GetAccount_InCollections"
+		return object.Collections{}, toot.PageInfo{}, nil
+	}
+
 	return api
 }
 
@@ -60,6 +70,8 @@ func TestRegister_EachRouteReachesItsOwnHandler(t *testing.T) {
 		{http.MethodPost, "/api/v1/accounts", "PostAccount"},
 		{http.MethodPost, "/api/v1/accounts/123/follow", "PostAccount_Follow"},
 		{http.MethodGet, "/api/v1/accounts/relationships", "GetAccount_Relationships"},
+		{http.MethodGet, "/api/v1/collections/123", "GetCollection"},
+		{http.MethodGet, "/api/v1/accounts/123/in_collections", "GetAccount_InCollections"},
 	}
 
 	for _, testCase := range testCases {
