@@ -28,6 +28,7 @@ func Register[AuthToken toot.ScopesGetter](e *echo.Echo, api toot.API[AuthToken]
 	single_result(api, get, route.GetAccount, api.GetAccount, scope.GetAccount, middleware...)
 	paged_result(api, get, route.GetAccount_Statuses, api.GetAccount_Statuses, scope.GetAccount_Statuses, middleware...)
 	paged_result(api, get, route.GetAccount_Collections, api.GetAccount_Collections, scope.GetAccount_Collections, middleware...)
+	paged_result(api, get, route.GetAccount_InCollections, api.GetAccount_InCollections, scope.GetAccount_InCollections, middleware...)
 	paged_result(api, get, route.GetAccount_Followers, api.GetAccount_Followers, scope.GetAccount_Followers, middleware...)
 	paged_result(api, get, route.GetAccount_Following, api.GetAccount_Following, scope.GetAccount_Following, middleware...)
 	paged_result(api, get, route.GetAccount_FeaturedTags, api.GetAccount_FeaturedTags, scope.GetAccount_FeaturedTags, middleware...)
@@ -63,6 +64,9 @@ func Register[AuthToken toot.ScopesGetter](e *echo.Echo, api toot.API[AuthToken]
 
 	// https://docs.joinmastodon.org/methods/bookmarks/
 	paged_result(api, get, route.GetBookmarks, api.GetBookmarks, scope.GetBookmarks, middleware...)
+
+	// https://docs.joinmastodon.org/methods/collections/
+	single_result(api, get, route.GetCollection, api.GetCollection, scope.GetCollection, middleware...)
 
 	// https://docs.joinmastodon.org/methods/conversations/
 	paged_result(api, get, route.GetConversations, api.GetConversations, scope.GetConversations, middleware...)
