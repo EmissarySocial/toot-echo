@@ -49,9 +49,9 @@ func testAPI(called *string) toot.API[testToken] {
 		return object.CollectionWithAccounts{}, nil
 	}
 
-	api.GetAccount_InCollections = func(testToken, txn.GetAccount_InCollections) ([]object.Collection, toot.PageInfo, error) {
+	api.GetAccount_InCollections = func(testToken, txn.GetAccount_InCollections) (object.Collections, toot.PageInfo, error) {
 		*called = "GetAccount_InCollections"
-		return nil, toot.PageInfo{}, nil
+		return object.Collections{}, toot.PageInfo{}, nil
 	}
 
 	return api
