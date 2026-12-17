@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/benpate/derp"
-	"github.com/benpate/rosetta/list"
 	"github.com/benpate/toot"
 	"github.com/benpate/toot/scope"
 	"github.com/go-playground/form/v4"
@@ -543,12 +543,11 @@ func verifyScope(present []string, requiredScope string) bool {
 		return true
 	}
 
-	// If the required scope contains a colon, see if the user has just the "prefix" scope
-	if prefix, suffix := list.Split(requiredScope, ':'); suffix != "" {
-		for _, scope := range present {
-			if scope == prefix {
-				return true
-			}
+	// RULE: A parent scope covers the scopes beneath it: read, write, admin:read and admin:write.
+	// "admin" alone is not a Mastodon scope, so it never stands in for admin:read or admin:write.
+	for _, parent := range []string{scope.Read, scope.Write, scope.AdminRead, scope.AdminWrite} {
+		if strings.HasPrefix(requiredScope, parent+":") && slices.Contains(present, parent) {
+			return true
 		}
 	}
 
