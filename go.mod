@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/benpate/derp v0.51.0
 	github.com/benpate/rosetta v0.58.0
-	github.com/benpate/toot v0.12.4
+	github.com/benpate/toot v0.13.1
 	github.com/go-playground/form/v4 v4.5.1
 	github.com/labstack/echo/v4 v4.16.6
 	github.com/stretchr/testify v1.12.1
