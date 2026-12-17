@@ -301,10 +301,29 @@ func bindQueryToForm(req *http.Request, i interface{}) error {
 	return formDecoder.Decode(i, expandEmptyBracketArrays(values))
 }
 
-// bindBody reads the request body into i. Form and multipart-form bodies go through
+// bindBody reads the request body into i, then binds any uploaded files from a multipart body.
+func bindBody(ctx echo.Context, i interface{}) error {
+
+	// Decode every text value: query string, form, multipart text, or JSON
+	if err := bindBodyText(ctx, i); err != nil {
+		return err
+	}
+
+	// RULE: Text values can name an uploaded file ("file[Filename]=x"), so clear those before binding real ones
+	clearUploadFields(i)
+
+	// Bind the files that were actually uploaded
+	if form := ctx.Request().MultipartForm; form != nil {
+		return bindMultipartFiles(i, form.File)
+	}
+
+	return nil
+}
+
+// bindBodyText reads the request's text values into i. Form and multipart-form bodies go through
 // formDecoder (which understands nested structs and arrays); everything else (JSON, XML,
 // or no body at all) falls back to echo's own body binder.
-func bindBody(ctx echo.Context, i interface{}) error {
+func bindBodyText(ctx echo.Context, i interface{}) error {
 
 	req := ctx.Request()
 
@@ -357,9 +376,8 @@ func bindBody(ctx echo.Context, i interface{}) error {
 		bindEmptyBracketMaps(i, req.MultipartForm.Value)
 
 		// go-playground/form decodes url.Values (text fields) -- it has no concept of an
-		// uploaded file, which lives in req.MultipartForm.File instead. A *multipart.FileHeader
-		// field (e.g. Mastodon's media upload) needs its own pass to bind those.
-		return bindMultipartFiles(i, req.MultipartForm.File)
+		// uploaded file, which lives in req.MultipartForm.File instead. bindBody binds those.
+		return nil
 
 	default:
 		// JSON, XML, or anything else -- echo already handles these correctly.
@@ -433,6 +451,28 @@ func bindEmptyBracketMaps(i interface{}, values url.Values) {
 		}
 
 		v.Field(index).Set(reflect.MakeMap(field.Type))
+	}
+}
+
+// clearUploadFields empties every *multipart.FileHeader field of i
+func clearUploadFields(i interface{}) {
+
+	v := reflect.ValueOf(i)
+
+	if v.Kind() != reflect.Pointer || v.IsNil() {
+		return
+	}
+
+	v = v.Elem()
+
+	if v.Kind() != reflect.Struct {
+		return
+	}
+
+	for index := 0; index < v.NumField(); index++ {
+		if field := v.Field(index); field.Type() == fileHeaderType && field.CanSet() {
+			field.SetZero()
+		}
 	}
 }
 
