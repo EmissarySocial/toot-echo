@@ -320,9 +320,7 @@ func bindBody(ctx echo.Context, i interface{}) error {
 	return nil
 }
 
-// bindBodyText reads the request's text values into i. Form and multipart-form bodies go through
-// formDecoder (which understands nested structs and arrays); everything else (JSON, XML,
-// or no body at all) falls back to echo's own body binder.
+// bindBodyText reads the request's text values into i, leaving uploaded files to bindBody
 func bindBodyText(ctx echo.Context, i interface{}) error {
 
 	req := ctx.Request()
