@@ -378,3 +378,53 @@ func TestBindBody_ProfileFieldsReachTheHandler(t *testing.T) {
 	body, contentType = multipartBody("display_name", "Demo")
 	require.Nil(t, send(body, contentType).FieldsAttributes)
 }
+
+// TestBindBody_TextCannotFakeAnUpload confirms a file field is set only by a real multipart upload,
+// never by text values in the query string, a form, a multipart text part, or JSON
+func TestBindBody_TextCannotFakeAnUpload(t *testing.T) {
+
+	// bind runs bindBody for one request and returns the media input it produced
+	bind := func(target string, contentType string, body io.Reader) txn.PostMedia {
+		request := httptest.NewRequest(http.MethodPost, target, body)
+		request.Header.Set("Content-Type", contentType)
+		ctx := echo.New().NewContext(request, httptest.NewRecorder())
+
+		var input txn.PostMedia
+		require.NoError(t, bindBody(ctx, &input))
+		return input
+	}
+
+	fake := "file[Filename]=fake.png&file[Size]=12345&description=hello"
+
+	t.Run("Form", func(t *testing.T) {
+		input := bind("/api/v2/media", echo.MIMEApplicationForm, strings.NewReader(fake))
+		require.Nil(t, input.File)
+		require.Equal(t, "hello", input.Description, "ordinary fields still bind")
+	})
+
+	t.Run("QueryString", func(t *testing.T) {
+		input := bind("/api/v2/media?"+fake, echo.MIMEApplicationForm, strings.NewReader(""))
+		require.Nil(t, input.File)
+	})
+
+	t.Run("JSON", func(t *testing.T) {
+		input := bind("/api/v2/media", echo.MIMEApplicationJSON, strings.NewReader(`{"file":{"Filename":"fake.png","Size":12345}}`))
+		require.Nil(t, input.File)
+	})
+
+	t.Run("MultipartTextBesideARealFile", func(t *testing.T) {
+
+		var body bytes.Buffer
+		writer := multipart.NewWriter(&body)
+		require.NoError(t, writer.WriteField("file[Filename]", "fake.png"))
+		part, err := writer.CreateFormFile("file", "real.png")
+		require.NoError(t, err)
+		_, err = part.Write([]byte("real image bytes"))
+		require.NoError(t, err)
+		require.NoError(t, writer.Close())
+
+		input := bind("/api/v2/media", writer.FormDataContentType(), &body)
+		require.NotNil(t, input.File)
+		require.Equal(t, "real.png", input.File.Filename, "the real upload wins")
+	})
+}

@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/benpate/derp"
-	"github.com/benpate/rosetta/list"
 	"github.com/benpate/toot"
 	"github.com/benpate/toot/scope"
 	"github.com/go-playground/form/v4"
@@ -301,10 +301,27 @@ func bindQueryToForm(req *http.Request, i interface{}) error {
 	return formDecoder.Decode(i, expandEmptyBracketArrays(values))
 }
 
-// bindBody reads the request body into i. Form and multipart-form bodies go through
-// formDecoder (which understands nested structs and arrays); everything else (JSON, XML,
-// or no body at all) falls back to echo's own body binder.
+// bindBody reads the request body into i, then binds any uploaded files from a multipart body.
 func bindBody(ctx echo.Context, i interface{}) error {
+
+	// Decode every text value: query string, form, multipart text, or JSON
+	if err := bindBodyText(ctx, i); err != nil {
+		return err
+	}
+
+	// RULE: Text values can name an uploaded file ("file[Filename]=x"), so clear those before binding real ones
+	clearUploadFields(i)
+
+	// Bind the files that were actually uploaded
+	if form := ctx.Request().MultipartForm; form != nil {
+		return bindMultipartFiles(i, form.File)
+	}
+
+	return nil
+}
+
+// bindBodyText reads the request's text values into i, leaving uploaded files to bindBody
+func bindBodyText(ctx echo.Context, i interface{}) error {
 
 	req := ctx.Request()
 
@@ -357,9 +374,8 @@ func bindBody(ctx echo.Context, i interface{}) error {
 		bindEmptyBracketMaps(i, req.MultipartForm.Value)
 
 		// go-playground/form decodes url.Values (text fields) -- it has no concept of an
-		// uploaded file, which lives in req.MultipartForm.File instead. A *multipart.FileHeader
-		// field (e.g. Mastodon's media upload) needs its own pass to bind those.
-		return bindMultipartFiles(i, req.MultipartForm.File)
+		// uploaded file, which lives in req.MultipartForm.File instead. bindBody binds those.
+		return nil
 
 	default:
 		// JSON, XML, or anything else -- echo already handles these correctly.
@@ -436,6 +452,28 @@ func bindEmptyBracketMaps(i interface{}, values url.Values) {
 	}
 }
 
+// clearUploadFields empties every *multipart.FileHeader field of i
+func clearUploadFields(i interface{}) {
+
+	v := reflect.ValueOf(i)
+
+	if v.Kind() != reflect.Pointer || v.IsNil() {
+		return
+	}
+
+	v = v.Elem()
+
+	if v.Kind() != reflect.Struct {
+		return
+	}
+
+	for index := 0; index < v.NumField(); index++ {
+		if field := v.Field(index); field.Type() == fileHeaderType && field.CanSet() {
+			field.SetZero()
+		}
+	}
+}
+
 // fileHeaderType is *multipart.FileHeader, cached once rather than reflected on every call.
 var fileHeaderType = reflect.TypeOf((*multipart.FileHeader)(nil))
 
@@ -503,12 +541,11 @@ func verifyScope(present []string, requiredScope string) bool {
 		return true
 	}
 
-	// If the required scope contains a colon, see if the user has just the "prefix" scope
-	if prefix, suffix := list.Split(requiredScope, ':'); suffix != "" {
-		for _, scope := range present {
-			if scope == prefix {
-				return true
-			}
+	// RULE: A parent scope covers the scopes beneath it: read, write, admin:read and admin:write.
+	// "admin" alone is not a Mastodon scope, so it never stands in for admin:read or admin:write.
+	for _, parent := range []string{scope.Read, scope.Write, scope.AdminRead, scope.AdminWrite} {
+		if strings.HasPrefix(requiredScope, parent+":") && slices.Contains(present, parent) {
+			return true
 		}
 	}
 
